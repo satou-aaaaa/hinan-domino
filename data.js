@@ -276,13 +276,21 @@
   }
   const keyOf = (P) => `${P.kind}:${P.q}:${P.g || ""}:${P.opts.slice().sort().join("/")}`;
 
+  // part:hardPick:begin（shared-workflows の template/parts/data/hardPick.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
+  function hardPick(date, pool, extra, n) { const ord = (a) => a.slice().sort((x, y) => seedOf("hard-order:" + x) - seedOf("hard-order:" + y)), p = ord(pool), e = ord(extra || []); while (p.length < 2 * n && e.length) p.push(e.shift()); const s = (Math.floor(Date.parse(date) / 864e5) * n) % p.length; return Array.from({ length: Math.min(n, p.length) }, (_, i) => p[(s + i) % p.length]); }
+  // part:hardPick:end
+  // 2026-12-24 から上級の種類は前の日と重ならないよう回して選ぶ（上級が前の日と同じ種類 43%。でたらめに選ぶと重なる）。
+  // 町は「むずかしい」4種類から2つずつ回し、資料は4種類から1つずつ回す。今日のむずかしい町は上級の町2つのほかから選ぶ。過去の日の問題は変えない
+  const HARD_ROT_FROM = "2026-12-24";
+  const hardWinP = (date) => hardPick(date, placeOf(2), placeOf(1), 2), hardWinF = (date) => hardPick(date, factOf(2), [], 1);
   // 今日の5問：やさしい（町1・資料1）・ふつう（町1・資料1）・むずかしい（町1）。上級：今日とちがうむずかしい町2つと資料1つ
   function dailyTags(date) {
     const R = rng(seedOf("day:" + date));
-    const ids = [pickN(R, placeOf(0), 1)[0], pickN(R, factOf(0), 1)[0], pickN(R, placeOf(1), 1)[0], pickN(R, factOf(1), 1)[0], pickN(R, placeOf(2), 1)[0]];
+    const ids = [pickN(R, placeOf(0), 1)[0], pickN(R, factOf(0), 1)[0], pickN(R, placeOf(1), 1)[0], pickN(R, factOf(1), 1)[0], pickN(R, date >= HARD_ROT_FROM ? placeOf(2).filter((x) => !hardWinP(date).includes(x)) : placeOf(2), 1)[0]];
     return ids.map((id, i) => `${id}|${date}:d${i}`);
   }
   function hardTags(date) {
+    if (date >= HARD_ROT_FROM) return [...hardWinP(date), ...hardWinF(date)].map((id, i) => `${id}|${date}:h${i}`);
     const dh = dailyTags(date)[4].split("|")[0], R = rng(seedOf("hard:" + date));
     const ids = [...pickN(R, placeOf(2).filter((x) => x !== dh), 2), pickN(R, factOf(2), 1)[0]];
     return ids.map((id, i) => `${id}|${date}:h${i}`);
