@@ -122,6 +122,20 @@ const RANGE = { 0: [60, 150], 1: [8, 45], 2: [1, 6] }; // 全員に届く置き�
   // 過去の日の問題が変わらない（data.js を直したときの見張り。値は 2026-11-27 に作ったもの）
   const snap = ["2026-11-27", "2026-11-28", "2027-01-01"].map((d) => [...G.dailyTags(d), ...G.hardTags(d)].map((t) => { const P = G.make(t); return `${P.kind}:${G.seedOf(P.v).toString(36)}`; }).join(",")).join(";"); // v（言い方・町・ア〜エ）は長いので、短い指紋にして比べる
   check("過去の日（2026-11-27・11-28・2027-01-01）の5問と上級3問が作ったときのまま（種類・言い方・町の作り方を足す・並べ替える・消すと変わる）", snap === PINS, snap.slice(0, 200));
+  // 長さで当たらない：正解だけがいちばん長い問題が、全体で4割以下・どの種類でも7割以下（shared-workflows scripts/game-fun.mjs の目安。2026-12-22 全体64%・7種類で100%だった）
+  {
+    let all = 0, long = 0; const worst = [];
+    for (const k of G.KINDS) {
+      let n = 0, l = 0;
+      for (let i = 0; i < 60; i++) {
+        const P = G.make(`${k.id}|len:${i}`), at = P && Array.isArray(P.opts) ? P.opts.indexOf(P.ans) : -1;
+        if (at < 0 || P.opts.length < 3) continue;
+        n++; if (P.opts.every((o, j) => j === at || o.length < P.ans.length)) l++;
+      }
+      all += n; long += l; if (n && l / n > 0.7) worst.push(`${k.id} ${l}/${n}`);
+    }
+    check("正解だけがいちばん長い問題が、全体で4割以下・どの種類でも7割以下（長さで当たらない）", all > 0 && long / all <= 0.4 && worst.length === 0, `${long}/${all} ${worst.slice(0, 5).join(",")}`);
+  }
 }
 // ---- 2. ファイルの中身 ----
 const html = readFileSync(path.join(root, "index.html"), "utf8"), gen = readFileSync(path.join(root, "data.js"), "utf8"), readme = readFileSync(path.join(root, "README.md"), "utf8");
