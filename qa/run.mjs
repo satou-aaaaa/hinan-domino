@@ -19,7 +19,7 @@ const check = (name, ok, detail = "") => results.push({ name, ok: !!ok, detail: 
 const firstClose = async (q) => { if (await q.locator("#howto[open]").count()) await q.click("#howto-ok"); if (await q.evaluate(() => !!(window.Core && Core.coach && Core.coach.active()))) { await q.evaluate(() => { Core.coach.leave(); scrollTo(0, 0); }); await q.waitForTimeout(100); } }; // はじめての練習の吹き出しをやめてホームへ（sync-template の migrateFirstQa が足した）
 const G = createRequire(import.meta.url)(path.join(root, "data.js"));
 
-const PINS = "p0mix:1k1yzhv,kuruzo:1q6mxb9,p1line:8ln8ya,bias:1wpnqeo,p2room:1794x4p,p2wall:1irazt8,p2dense:1mqv1ao,kouun:aeki5p;p0mix:rekgip,sanko3:1pmnpxb,p1line:14gjzoh,roppyaku:aeki5p,p2room:lxd1uu,p2dense:1af7phn,p2wall:19ysdcn,anzen:qjk11f;p0mix:1rlgvvl,kakeau:1tpjf4a,p1line:1w0kelg,roppyaku:1x28esp,p2room:byuay0,p2wall:vtqe8k,p2fine:1mtjuoi,anzen:1u0v75";
+const PINS = "p0mix:1k1yzhv,kuruzo:1q6mxb9,p1line:8ln8ya,bias:1wpnqeo,p2room:1794x4p,p2wall:1irazt8,p2dense:1mqv1ao,kouun:aeki5p;p0mix:rekgip,sanko3:1pmnpxb,p1line:14gjzoh,roppyaku:aeki5p,p2room:lxd1uu,p2dense:1af7phn,p2wall:19ysdcn,anzen:qjk11f;p0koe:lidqaf,sossen:1x5pola,p1twom:144ohqj,bias:6j62dd,p2room:1mov7i7,p2dense:1gtszxf,p2wall:1mqlrds,minna:dygbcd";
 // ---- 1. 問題の作り方（ブラウザを使わない）----
 // 避難の伝わり方の決まり（ゲームとは別に書いた。data.js の答えがこれと合うかを見る）。遊びのための単純な決まりで、人の行動を測ったものではない。
 // 毎手、町の全員を見直す。見（m）：となりに「姿の見える人」が1人以上。声（v）：となりに「声をかける人」が1人以上。2（w）：となりに「声をかける人」が2人以上。
@@ -106,13 +106,14 @@ const RANGE = { 0: [60, 150], 1: [8, 45], 2: [1, 6] }; // 全員に届く置き�
 }
 {
   // 今日の5問・上級の組み方（3年分）
-  const bad = [], cover = new Set(); let sameAsPrev = 0, prev = "";
+  const bad = [], cover = new Set(); let sameAsPrev = 0, prev = "", prevHk = [];
   const d0 = Date.parse("2026-11-27");
   for (let i = 0; i < 365 * 3; i++) {
     const d = new Date(d0 + i * 864e5).toISOString().slice(0, 10), dl = G.dailyTags(d), hl = G.hardTags(d);
     const dk = dl.map((t) => t.split("|")[0]), hk = hl.map((t) => t.split("|")[0]);
     if (dl.length !== 5 || new Set(dk).size !== 5 || dk.map((k) => G.BY[k].lv).join() !== "0,0,1,1,2" || dk.map((k) => (G.BY[k].grid ? "町" : "資")).join() !== "町,資,町,資,町") bad.push(d + " 今日");
-    if (hl.length !== 3 || new Set(hk).size !== 3 || hk.some((k) => G.BY[k].lv !== 2) || hk.includes(dk[4]) || hk.map((k) => (G.BY[k].grid ? "町" : "資")).join() !== "町,町,資") bad.push(d + " 上級");
+    if (hl.length !== 3 || new Set(hk).size !== 3 || hk.some((k) => G.BY[k].lv !== 2) || hk.includes(dk[4]) || hk.map((k) => (G.BY[k].grid ? "町" : "資")).join() !== "町,町,資" || (d > "2026-12-24" && prevHk.some((k) => hk.includes(k)))) bad.push(d + " 上級");
+    prevHk = hk;
     if (JSON.stringify(dl) !== JSON.stringify(G.dailyTags(d))) bad.push(d + " 同じにならない");
     if (dk.join() === prev) sameAsPrev++; prev = dk.join();
     if (i < 60) [...dk, ...hk].forEach((k) => cover.add(k));
@@ -120,8 +121,8 @@ const RANGE = { 0: [60, 150], 1: [8, 45], 2: [1, 6] }; // 全員に届く置き�
   check("今日の5問（やさしい町・資料、ふつう町・資料、むずかしい町。種類は重ねない）と上級（むずかしい町2・資料1・今日の町と別）を3年分作れる", bad.length === 0, bad.slice(0, 5).join(","));
   check("2か月のうちに23種類が全部出る・前の日と同じ組の日が少ない", cover.size === 23 && sameAsPrev < 20, `${cover.size}種類・前の日と同じ ${sameAsPrev}日`);
   // 過去の日の問題が変わらない（data.js を直したときの見張り。値は 2026-11-27 に作ったもの）
-  const snap = ["2026-11-27", "2026-11-28", "2027-01-01"].map((d) => [...G.dailyTags(d), ...G.hardTags(d)].map((t) => { const P = G.make(t); return `${P.kind}:${G.seedOf(P.v).toString(36)}`; }).join(",")).join(";"); // v（言い方・町・ア〜エ）は長いので、短い指紋にして比べる
-  check("過去の日（2026-11-27・11-28・2027-01-01）の5問と上級3問が作ったときのまま（種類・言い方・町の作り方を足す・並べ替える・消すと変わる）", snap === PINS, snap.slice(0, 200));
+  const snap = ["2026-11-27", "2026-11-28", "2026-12-23"].map((d) => [...G.dailyTags(d), ...G.hardTags(d)].map((t) => { const P = G.make(t); return `${P.kind}:${G.seedOf(P.v).toString(36)}`; }).join(",")).join(";"); // v（言い方・町・ア〜エ）は長いので、短い指紋にして比べる
+  check("過去の日（2026-11-27・11-28・12-23）の5問と上級3問が作ったときのまま（種類・言い方・町の作り方を足す・並べ替える・消すと変わる）", snap === PINS, snap.slice(0, 200));
   // 長さで当たらない：正解だけがいちばん長い問題が、全体で4割以下・どの種類でも7割以下（shared-workflows scripts/game-fun.mjs の目安。2026-12-22 全体64%・7種類で100%だった）
   {
     let all = 0, long = 0; const worst = [];
